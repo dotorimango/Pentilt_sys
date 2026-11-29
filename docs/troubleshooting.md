@@ -14,6 +14,10 @@
 | 6 | 노드를 켰는데 조이스틱만 반응하고 팬틸트 명령이 안 나감 | 터미널 2에 `joy_node`를 또 켬 | `ros2 node list` 확인, 터미널 2에서 `joystick_pantilt` 실행 |
 | 7 | Ubuntu에 "ros2 has stopped unexpectedly" 팝업 | `timeout`으로 `ros2 topic echo`를 강제 종료함 | 무시해도 됨. `ros2 topic echo --once` 쓰기 |
 | 8 | 잘 되다가 갑자기 안 움직임 (명령은 들어감) | 모터 토크가 꺼진 상태 (모터 전원이 끊겼다 들어온 것으로 추정) | 노드 끄고 ESP32 EN/RST 버튼 또는 USB 다시 꽂기 → 노드 다시 켜기 |
+| 9 | 이더넷 링크가 전혀 안 잡힘 (`carrier=0`) | 센서 쪽 전원(인버터)이 안 켜져 스위치와 LiDAR가 꺼져 있었음 | 센서 전원 켜기, 인버터 확인 ([network.md](network.md)) |
+| 10 | ESP32 USB를 다시 꽂았는데도 안 움직임 | ESP32가 USB 재연결로 재부팅되지 않음. `joystick_pantilt`는 USB를 뽑는 순간 종료됨 | ESP32 EN 버튼(또는 DTR 리셋) 후 `joystick_pantilt` 다시 실행 |
+| 11 | 카메라 영상이 rqt에 안 나옴 | 명령 노드(`wiris_service`) 없이 영상 노드만 켬 + 토픽 이름 틀림 | service → 30초 → stream, 토픽 `/wiris/eo/image_raw_reliable` |
+| 12 | `ros2 node list`에 "share an exact name" 경고 | `lidar.launch.py`를 두 번 실행 | 하나만 남기고 `Ctrl+C` |
 
 ## 1. 시리얼 권한 (`dialout`)
 
@@ -173,3 +177,53 @@ ESP32 리셋 후에는 목표가 0, 0이 되므로 팬틸트가 정면으로 이
 ### 근본 해결 (미적용, 선배와 상의 필요)
 
 펌웨어 `loop()`에서 주기적으로(예: 1초마다) 모터 토크 상태를 읽어서, 꺼져 있으면 다시 `torqueOn()` 하도록 수정. 연구실 펌웨어 변경 + ESP32 재업로드가 필요함.
+
+## 9. 이더넷 링크가 전혀 안 잡힘
+
+USB-C 랜 어댑터는 인식되는데(`lsusb`에 RTL8153) `carrier=0`, `NO-CARRIER`. IP 설정 이전 단계 문제로, 케이블 반대편에서 신호가 안 오는 상태.
+
+### 경과 (2026-11-30)
+
+| 시간 | 내용 |
+|---|---|
+| 06:05 | 노트북 부팅. 이 시점부터 08:16까지 이더넷 링크 기록 **한 번도 없음** (NetworkManager/커널 로그 확인) |
+| 07:41 | USB-C 어댑터 다시 꽂음 → 인식은 되지만 링크 없음 |
+| ~08:00 | TP-Link 스위치가 차갑고 포트 LED 전부 꺼짐, LiDAR 전원도 안 들어온 것 확인 |
+| ~08:10 | 사진으로 전원 구조 확인: 스위치와 LiDAR 어댑터가 **둘 다 차량용 인버터 콘센트**에 꽂혀 있음. 인버터 화면에 23.9V 표시 |
+| 08:16 | 센서 전원을 제대로 켜자 링크 1Gbps로 잡힘 |
+| 이후 | `pantilt` 프로필로 IP 설정, LiDAR(192.168.1.114) broadcast 수신, 카메라(10.0.0.230) ping 응답 |
+
+### 정리
+
+- 원인: **센서 쪽 전원이 켜지지 않았던 것.** 스위치와 LiDAR가 동시에 꺼져 있었던 건 둘 다 같은 인버터에서 전원을 받기 때문
+- 장비 고장 아님. 스위치(TP-Link LS1005G)는 손대지 않았고, 전원을 켠 뒤 정상 동작
+- Livox 컨버터를 3D 프린팅 케이스에서 빼면서 케이스를 톱으로 자르고 L렌치로 지렛대처럼 뽑았음. 플라스틱 가루가 포트에 들어갔다가 제거함. **전원을 켠 뒤 LiDAR가 정상으로 broadcast를 보내고 있어서 이 작업으로 인한 문제는 없는 것으로 보임.** PLA 가루는 부도체라 합선 위험은 없음
+- 인버터 화면의 23.9V는 아직 해석 못 함 ([network.md](network.md)의 확인 필요 항목)
+
+### 다음에 같은 증상이면
+
+1. 센서 전원이 켜졌는지: 인버터 화면, 스위치 LED, LiDAR 팬 소리
+2. 인버터 버튼 2~3초 길게
+3. `cat /sys/class/net/enx00e04c3a7390/carrier`가 1이 되는지
+
+## 10. ESP32 USB를 다시 꽂았는데도 안 움직임
+
+- `joystick_pantilt`는 ESP32 USB를 뽑는 순간 시리얼 오류로 **종료**됨. 다시 꽂아도 자동으로 안 켜지므로 직접 다시 실행해야 함
+- 2026-11-30 08:37 재연결 후 ESP32의 목표 각도가 뽑기 전 값(`P=0.87`)으로 남아 있었음 → **USB 재연결로 ESP32가 재부팅되지 않았음.** 센서/모터 전원이 들어온 상태에서는 ESP32가 USB 말고 다른 경로로도 전원을 받는 것으로 추정
+- 따라서 8번(토크 꺼짐)을 풀 때는 USB 재연결보다 **ESP32 EN(RST) 버튼**이 확실함. 4번 절의 스크립트(DTR/RTS 리셋)도 같은 효과이며, 리셋 후 부팅 로그에서 `Tilt/Pan motor found`, `Torque ON` 확인
+
+## 11. 카메라 영상이 안 나옴
+
+- 영상 노드(`wiris_stream.launch.py`)만 켜고 명령 노드(`wiris_service.launch.py`)를 안 켰음 → 카메라가 RTSP를 안 열어서 영상 토픽 자체가 생성 안 됨
+- rqt에서 `/wiris/eo/image_raw/reliable`(슬래시)을 보고 있었음. 실제는 `/wiris/eo/image_raw_reliable`
+- 해결: service → 30초 → stream → rqt에서 올바른 토픽 선택 ([camera.md](camera.md))
+
+## 12. 노드 이름 중복 경고
+
+`lidar.launch.py`를 08:19, 08:28 두 번 실행해서 같은 노드가 두 개씩 떴음. 확인:
+
+```bash
+ps -eo pid,lstart,cmd | grep "ros2 launch" | grep -v grep
+```
+
+하나만 남기고 끌 것.

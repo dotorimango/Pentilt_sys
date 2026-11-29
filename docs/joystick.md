@@ -99,4 +99,6 @@ ros2 run pantilt_system joystick_pantilt --ros-args -p axis_deadband:=0.25 -p pa
 
 - 시리얼 포트는 **한 노드만** 열 수 있습니다 (`serial_guard.py`, exclusive). 조이스틱, 키보드(`keyboard_to_serial_pantilt`), 자동추적(`yolo_to_serial_pantilt`)은 동시에 못 켭니다. 이미 켜진 게 있으면 나중에 켠 쪽이 pid를 출력하고 바로 종료됩니다.
 - 자동추적 launch를 켜 둔 상태에서 조이스틱 노드를 끄면, 그 순간 자동추적이 포트를 잡고 팬틸트를 움직이기 시작합니다.
+- 명령(`[JOY]` 로그)은 나가는데 안 움직이면: `joystick_pantilt` 끄기 → ESP32 **EN(RST) 버튼** → 노드 다시 켜기. 전원이 다 들어온 상태에서는 USB를 뽑았다 꽂아도 ESP32가 재부팅되지 않을 수 있음 ([트러블슈팅 8, 10](troubleshooting.md))
+- ESP32 USB를 뽑으면 `joystick_pantilt`는 종료됨. 다시 꽂은 뒤 노드를 다시 켜야 함
 - 조이스틱 노드는 영점 오프셋 파일을 읽지 않습니다. 정확한 정면 기준이 필요하면 `keyboard_to_serial_pantilt`로 영점을 맞추고 끈 다음 조이스틱 노드를 켜세요.
