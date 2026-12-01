@@ -23,6 +23,7 @@ how to run pentilt_sys
 | 조이스틱 조종 | ✅ |
 | 카메라 영상 + 조이스틱 줌 | ✅ (1280×720, 약 18Hz, 영상 보며 조종 확인) |
 | LiDAR | ✅ 드라이버 실행 + RViz 점군 확인 (2026-11-30) |
+| Docker 컨테이너에서 실행 | ✅ 조이스틱·카메라·LiDAR 모두 컨테이너 안에서 동작 (2026-12-01) — [docker.md](docs/docker.md) |
 | YOLO 탐지 / 자동추적 | ❌ 모델 파일(`~/pantilt_models/`, 선배에게 받기), NVIDIA 드라이버(`nvidia-driver-595-open` 추천), TensorRT 필요 |
 
 `python3 ~/colcon_ws/Pan_Tilt_System_with_Sensor_Fusion/pantilt_system/scripts/check_setup.py --target drone_v1`로 한 번에 점검 가능 (2026-11-30: OK 19, WARN 1, FAIL 6 — FAIL은 전부 모델/GPU)
@@ -61,4 +62,4 @@ sudo가 필요한 명령은 Claude Code의 `!`가 아니라 일반 터미널(`Ct
 ## 기록
 
 - 2026-11-30: 노트북 셋업, 조이스틱 조종 첫 성공, 이더넷/IP 설정, 카메라 영상과 LiDAR 드라이버 실행 성공. 자세한 경과는 [troubleshooting.md](docs/troubleshooting.md)
-- 2026-12-01: Docker + VS Code 개발환경 구성 (ROS2 Humble 컨테이너, 전체 패키지 빌드 완료). [docker.md](docs/docker.md)
+- 2026-12-01: Docker + VS Code 개발환경 구성, 컨테이너 안에서 조이스틱·카메라·LiDAR 동작 확인 ([docker.md](docs/docker.md)). ESP32가 조이스틱을 안 따라간 문제는 [troubleshooting.md 7번](docs/troubleshooting.md)

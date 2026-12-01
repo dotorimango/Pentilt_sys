@@ -60,6 +60,16 @@ code --folder-uri "vscode-remote://dev-container+${HEX}/home/user/ws"
 - 다 되면 VS Code 왼쪽 아래에 `Dev Container: pantilt (ROS2 Humble)` 표시
 - 빌드된 패키지: `pantilt_system`, `livox_ros2_driver`, `livox_interfaces`, `livox_sdk_vendor`, `wiris_enterprise_cam_driver_ros2`, `wiris_enterprise_cam_driver_ros2_interfaces`
 
+## 동작 확인 (2026-12-01)
+
+장비를 노트북에 연결하고 컨테이너 안에서 실행해 확인했습니다.
+
+| 기능 | 결과 |
+|---|---|
+| 조이스틱 → 팬틸트 조종 | ✅ (ESP32가 모터를 못 잡았을 땐 리셋 후 정상 — [troubleshooting.md 7번](troubleshooting.md#7-2026-12-01-esp32가-joy_node-입력을-안-먹음)) |
+| 카메라 영상 (`rqt_image_view`) | ✅ |
+| LiDAR 점군 (RViz) | ✅ |
+
 ## 컨테이너 안에서 실행
 
 VS Code 터미널(`` Ctrl + ` ``)을 열면 ROS 환경(`setup.bash`)이 자동으로 잡혀 있습니다.
