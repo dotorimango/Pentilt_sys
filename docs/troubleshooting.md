@@ -113,39 +113,6 @@ EOF
 - `[RUN] T=... P=...`는 ESP32가 모터에 보내고 있는 목표 각도 (200ms마다 출력)
 - 리셋하면 목표가 0, 0이 되므로 팬틸트가 정면으로 이동할 수 있음
 
-## 5. 지 멋대로 움직이는 느낌
-
-고장이 아니라 설정 문제였습니다. 기본값은 스틱이 중앙에서 8%만 벗어나도 움직이고(`axis_deadband = 0.08`), 속도도 0.8 rad/s로 빠른 편입니다.
-
-```bash
-ros2 run pantilt_system joystick_pantilt --ros-args -p axis_deadband:=0.25 -p pan_speed_rad_s:=0.3 -p tilt_speed_rad_s:=0.3
-```
-
-스틱을 놓아도 한참 더 가는 경우, 노드가 목표 각도를 모터가 따라가는 속도보다 빨리 올리기 때문입니다. 속도를 낮추면 줄어듭니다.
-
-참고: 펌웨어의 모터 속도 램프 `PROFILE_VELOCITY_VAL = 60`, `PROFILE_ACCELERATION_VAL = 20`은 주석상 X-series 단위 기준입니다. 실제 모터 모델은 아직 확인 못 했습니다. 모터 자체를 더 빠르게 하려면 펌웨어 값을 바꾸고 다시 업로드해야 하므로 선배와 먼저 확인할 것.
-
-## 6. 노드 중복 실행
-
-터미널 2에 `joystick_pantilt` 대신 `joy_node`를 또 켜서, `joy_node`만 2개 돌고 팬틸트 명령을 보내는 노드는 없었습니다.
-
-```bash
-ros2 node list
-```
-
-정상이면 `/joy_node`와 `/joy_to_serial_pantilt`가 하나씩 보여야 합니다. (`joystick_pantilt`의 노드 이름은 `joy_to_serial_pantilt`)
-
-## 7. "ros2 has stopped unexpectedly" 팝업
-
-`timeout 3 ros2 topic echo ...`처럼 ros2 명령을 강제로 끄면 Ubuntu 오류 보고(apport)가 비정상 종료로 보고 팝업을 띄웁니다. 팬틸트와는 무관합니다.
-
-- 어떤 프로그램이 죽었는지는 `/var/crash/`의 `.crash` 파일에서 `ProcCmdline:` 줄로 확인 가능
-- 값 한 번만 볼 때는 `ros2 topic echo --once /joy` 사용
-
-## 8. 잘 되다가 갑자기 안 움직임 (명령은 들어감)
-
-조이스틱으로 잘 움직이다가 (중간에 팬틸트 전원을 껐다 켬) 다시 안 움직였습니다. 4번과 증상은 같습니다.
-
 ### 확인된 것
 
 | 시점 | 상황 |
@@ -178,7 +145,7 @@ ESP32 리셋 후에는 목표가 0, 0이 되므로 팬틸트가 정면으로 이
 
 펌웨어 `loop()`에서 주기적으로(예: 1초마다) 모터 토크 상태를 읽어서, 꺼져 있으면 다시 `torqueOn()` 하도록 수정. 연구실 펌웨어 변경 + ESP32 재업로드가 필요함.
 
-## 9. 이더넷 링크가 전혀 안 잡힘
+## 5. 이더넷 링크가 전혀 안 잡힘
 
 USB-C 랜 어댑터는 인식되는데(`lsusb`에 RTL8153) `carrier=0`, `NO-CARRIER`. IP 설정 이전 단계 문제로, 케이블 반대편에서 신호가 안 오는 상태.
 
@@ -206,19 +173,19 @@ USB-C 랜 어댑터는 인식되는데(`lsusb`에 RTL8153) `carrier=0`, `NO-CARR
 2. 인버터 버튼 2~3초 길게
 3. `cat /sys/class/net/enx00e04c3a7390/carrier`가 1이 되는지
 
-## 10. ESP32 USB를 다시 꽂았는데도 안 움직임
+## 6. ESP32 USB를 다시 꽂았는데도 안 움직임
 
 - `joystick_pantilt`는 ESP32 USB를 뽑는 순간 시리얼 오류로 **종료**됨. 다시 꽂아도 자동으로 안 켜지므로 직접 다시 실행해야 함
 - 2026-11-30 08:37 재연결 후 ESP32의 목표 각도가 뽑기 전 값(`P=0.87`)으로 남아 있었음 → **USB 재연결로 ESP32가 재부팅되지 않았음.** 센서/모터 전원이 들어온 상태에서는 ESP32가 USB 말고 다른 경로로도 전원을 받는 것으로 추정
 - 따라서 8번(토크 꺼짐)을 풀 때는 USB 재연결보다 **ESP32 EN(RST) 버튼**이 확실함. 4번 절의 스크립트(DTR/RTS 리셋)도 같은 효과이며, 리셋 후 부팅 로그에서 `Tilt/Pan motor found`, `Torque ON` 확인
 
-## 11. 카메라 영상이 안 나옴
+## 7. 카메라 영상이 안 나옴
 
 - 영상 노드(`wiris_stream.launch.py`)만 켜고 명령 노드(`wiris_service.launch.py`)를 안 켰음 → 카메라가 RTSP를 안 열어서 영상 토픽 자체가 생성 안 됨
 - rqt에서 `/wiris/eo/image_raw/reliable`(슬래시)을 보고 있었음. 실제는 `/wiris/eo/image_raw_reliable`
 - 해결: service → 30초 → stream → rqt에서 올바른 토픽 선택 ([camera.md](camera.md))
 
-## 12. 노드 이름 중복 경고
+## 8. 노드 이름 중복 경고
 
 `lidar.launch.py`를 08:19, 08:28 두 번 실행해서 같은 노드가 두 개씩 떴음. 확인:
 
