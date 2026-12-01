@@ -9,15 +9,11 @@
 | 1 | 시리얼 포트를 열 때 Permission denied | 계정이 `dialout` 그룹에 없음 | `sudo usermod -aG dialout $USER` 후 재로그인 |
 | 2 | `/dev/ttyUSB0`가 안 보임 | `brltty`가 포트를 빼앗아 감 | `sudo apt remove brltty` 후 USB 다시 꽂기 |
 | 3 | `joystick_pantilt` 실행 시 "모듈을 찾을 수 없다" | `pyserial` 미설치 | `pip3 install --user "pyserial>=3.5"` |
-| 4 | 노드는 돌고 `[JOY]` 로그도 나오는데 안 움직임 | ESP32가 모터 전원보다 먼저 켜짐 (추정) | 팬틸트 전원 켠 상태에서 ESP32 USB 다시 꽂기 |
-| 5 | 스틱과 상관없이 지 멋대로 움직이는 느낌 | 너무 예민함 (deadband 0.08) | `axis_deadband`를 올리고 속도를 낮춰서 실행 |
-| 6 | 노드를 켰는데 조이스틱만 반응하고 팬틸트 명령이 안 나감 | 터미널 2에 `joy_node`를 또 켬 | `ros2 node list` 확인, 터미널 2에서 `joystick_pantilt` 실행 |
-| 7 | Ubuntu에 "ros2 has stopped unexpectedly" 팝업 | `timeout`으로 `ros2 topic echo`를 강제 종료함 | 무시해도 됨. `ros2 topic echo --once` 쓰기 |
-| 8 | 잘 되다가 갑자기 안 움직임 (명령은 들어감) | 모터 토크가 꺼진 상태 (모터 전원이 끊겼다 들어온 것으로 추정) | 노드 끄고 ESP32 EN/RST 버튼 또는 USB 다시 꽂기 → 노드 다시 켜기 |
-| 9 | 이더넷 링크가 전혀 안 잡힘 (`carrier=0`) | 센서 쪽 전원(인버터)이 안 켜져 스위치와 LiDAR가 꺼져 있었음 | 센서 전원 켜기, 인버터 확인 ([network.md](network.md)) |
-| 10 | ESP32 USB를 다시 꽂았는데도 안 움직임 | ESP32가 USB 재연결로 재부팅되지 않음. `joystick_pantilt`는 USB를 뽑는 순간 종료됨 | ESP32 EN 버튼(또는 DTR 리셋) 후 `joystick_pantilt` 다시 실행 |
-| 11 | 카메라 영상이 rqt에 안 나옴 | 명령 노드(`wiris_service`) 없이 영상 노드만 켬 + 토픽 이름 틀림 | service → 30초 → stream, 토픽 `/wiris/eo/image_raw_reliable` |
-| 12 | `ros2 node list`에 "share an exact name" 경고 | `lidar.launch.py`를 두 번 실행 | 하나만 남기고 `Ctrl+C` |
+| 4 | 노드는 돌고 `[JOY]` 로그도 나오는데 안 움직임 (처음부터, 또는 잘 되다가 갑자기) | 모터 토크가 꺼진 상태. ESP32가 모터 전원보다 먼저 켜졌거나, 모터 전원만 끊겼다 들어옴 (추정) | 노드 끄고 ESP32 EN/RST 버튼 → 노드 다시 켜기 |
+| 5 | 이더넷 링크가 전혀 안 잡힘 (`carrier=0`) | 센서 쪽 전원(인버터)이 안 켜져 스위치와 LiDAR가 꺼져 있었음 | 센서 전원 켜기, 인버터 확인 ([network.md](network.md)) |
+| 6 | ESP32 USB를 다시 꽂았는데도 안 움직임 | ESP32가 USB 재연결로 재부팅되지 않음. `joystick_pantilt`는 USB를 뽑는 순간 종료됨 | ESP32 EN 버튼(또는 DTR 리셋) 후 `joystick_pantilt` 다시 실행 |
+| 7 | 카메라 영상이 rqt에 안 나옴 | 명령 노드(`wiris_service`) 없이 영상 노드만 켬 + 토픽 이름 틀림 | service → 30초 → stream, 토픽 `/wiris/eo/image_raw_reliable` |
+| 8 | `ros2 node list`에 "share an exact name" 경고 | `lidar.launch.py`를 두 번 실행 | 하나만 남기고 `Ctrl+C` |
 
 ## 1. 시리얼 권한 (`dialout`)
 
@@ -177,7 +173,7 @@ USB-C 랜 어댑터는 인식되는데(`lsusb`에 RTL8153) `carrier=0`, `NO-CARR
 
 - `joystick_pantilt`는 ESP32 USB를 뽑는 순간 시리얼 오류로 **종료**됨. 다시 꽂아도 자동으로 안 켜지므로 직접 다시 실행해야 함
 - 2026-11-30 08:37 재연결 후 ESP32의 목표 각도가 뽑기 전 값(`P=0.87`)으로 남아 있었음 → **USB 재연결로 ESP32가 재부팅되지 않았음.** 센서/모터 전원이 들어온 상태에서는 ESP32가 USB 말고 다른 경로로도 전원을 받는 것으로 추정
-- 따라서 8번(토크 꺼짐)을 풀 때는 USB 재연결보다 **ESP32 EN(RST) 버튼**이 확실함. 4번 절의 스크립트(DTR/RTS 리셋)도 같은 효과이며, 리셋 후 부팅 로그에서 `Tilt/Pan motor found`, `Torque ON` 확인
+- 따라서 4번(토크 꺼짐)을 풀 때는 USB 재연결보다 **ESP32 EN(RST) 버튼**이 확실함. 4번 절의 스크립트(DTR/RTS 리셋)도 같은 효과이며, 리셋 후 부팅 로그에서 `Tilt/Pan motor found`, `Torque ON` 확인
 
 ## 7. 카메라 영상이 안 나옴
 
