@@ -33,4 +33,4 @@ ros2 node list | grep livox
 - `centroid_publisher`의 `게이트 통과 클러스터 없음` 경고는 추적 대상이 없을 때 나오는 것
 - 이 노트북에서 2026-11-27에 RViz가 비정상 종료된 기록이 있음 (`/var/crash/_opt_ros_humble_lib_rviz2_rviz2.1000.crash`). NVIDIA 드라이버가 없어 Intel 그래픽으로 돌고 있음
 
-> TODO: RViz 점군이 정상으로 보이는지 확인해서 기록하기
+> 2026-11-30: RViz에서 점군이 정상으로 잡히는 것 확인함
