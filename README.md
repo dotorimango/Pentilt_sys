@@ -14,7 +14,7 @@ how to run pentilt_sys
 | [docs/camera.md](docs/camera.md) | WIRIS Enterprise 카메라 실행, 영상 보기, 줌, 사양 |
 | [docs/lidar.md](docs/lidar.md) | Livox Tele-15 LiDAR 실행 |
 | [docs/docker.md](docs/docker.md) | Docker + VS Code(Dev Containers) 개발환경 — 설정 파일은 [devcontainer/](devcontainer/) |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | 실제로 겪은 문제 12가지와 해결 |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | 실제로 겪은 문제와 해결 |
 
 ## 지금 이 노트북에서 되는 것
 
