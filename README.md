@@ -14,6 +14,7 @@ how to run pentilt_sys
 | [docs/camera.md](docs/camera.md) | WIRIS Enterprise 카메라 실행, 영상 보기, 줌, 사양 |
 | [docs/lidar.md](docs/lidar.md) | Livox Tele-15 LiDAR 실행 |
 | [docs/docker.md](docs/docker.md) | Docker + VS Code(Dev Containers) 개발환경 — 설정 파일은 [devcontainer/](devcontainer/) |
+| [docs/auto_tracking.md](docs/auto_tracking.md) | YOLO 드론 탐지 + 자동추적: 모델 설치, 실행, GPU 설정 |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 실제로 겪은 문제와 해결 |
 
 ## 지금 이 노트북에서 되는 것
@@ -24,7 +25,7 @@ how to run pentilt_sys
 | 카메라 영상 + 조이스틱 줌 | ✅ (1280×720, 약 18Hz, 영상 보며 조종 확인) |
 | LiDAR | ✅ 드라이버 실행 + RViz 점군 확인 (2026-11-30) |
 | Docker 컨테이너에서 실행 | ✅ 조이스틱·카메라·LiDAR 모두 컨테이너 안에서 동작 (2026-12-01) — [docker.md](docs/docker.md) |
-| YOLO 탐지 / 자동추적 | ❌ 모델 파일(`~/pantilt_models/`, 선배에게 받기), NVIDIA 드라이버(`nvidia-driver-595-open` 추천), TensorRT 필요 |
+| YOLO 탐지 / 자동추적 | ⚠️ 모델(`drone_v1`) 설치, 탐지 노드 실행 확인 (2026-12-04). GPU 드라이버 전이라 CPU로 약 3Hz — [auto_tracking.md](docs/auto_tracking.md) |
 
 `python3 ~/colcon_ws/Pan_Tilt_System_with_Sensor_Fusion/pantilt_system/scripts/check_setup.py --target drone_v1`로 한 번에 점검 가능 (2026-11-30: OK 19, WARN 1, FAIL 6 — FAIL은 전부 모델/GPU)
 
@@ -63,3 +64,4 @@ sudo가 필요한 명령은 Claude Code의 `!`가 아니라 일반 터미널(`Ct
 
 - 2026-11-30: 노트북 셋업, 조이스틱 조종 첫 성공, 이더넷/IP 설정, 카메라 영상과 LiDAR 드라이버 실행 성공. 자세한 경과는 [troubleshooting.md](docs/troubleshooting.md)
 - 2026-12-01: Docker + VS Code 개발환경 구성, 컨테이너 안에서 조이스틱·카메라·LiDAR 동작 확인 ([docker.md](docs/docker.md)). ESP32가 조이스틱을 안 따라간 문제는 [troubleshooting.md 7번](docs/troubleshooting.md)
+- 2026-12-04: 드론 모델 `drone_v1` 설치, ultralytics 설치, 탐지 노드 실행 확인. 다음은 NVIDIA 드라이버 설치 → 엔진 재빌드 ([auto_tracking.md](docs/auto_tracking.md))
