@@ -206,3 +206,67 @@ LiDAR는 점군이 잘 들어오는데 카메라만 안 됐습니다.
 같은 날 카메라 전원 작업 후 한 번 더 안 움직였고, 같은 방법(리셋 → `motor found`, `PONG` 확인)으로 해결.
 
 **예방:** 모터·센서 전원 먼저 → ESP32 USB 나중. 전원이 들어온 상태에서 USB를 다시 꽂았거나 전원을 만졌으면 리셋부터.
+
+## 8. (2026-12-04) `colcon build` 실패 / 빌드된 패키지를 ROS가 못 찾음
+
+### 8-1. Python 패키지 빌드 실패: `error: option --uninstall not recognized`
+
+- **원인:** `~/.local`에 setuptools **84.2.1**이 깔려 있어서 시스템 것(59.6)보다 먼저 잡힘. setuptools 80부터 `colcon build --symlink-install`이 쓰는 `develop --uninstall` 옵션이 없어짐
+- **해결:** setuptools를 **79.0.1**로 고정 (옵션이 남아 있는 마지막 버전이면서 torch 요구 조건 ≥77.0.3도 만족)
+  ```bash
+  pip3 install --user "setuptools==79.0.1" "packaging>=24.2"
+  ```
+- **이어서 난 에러:** setuptools 79는 `packaging` ≥ 24.2가 필요한데 시스템 것은 21.3 (`strip_trailing_zero` 에러) → `packaging` 26.4를 `--user`로 설치
+- 둘 다 **사용자 Python 전체**에 영향을 줌 (이 프로젝트만이 아님)
+- 남은 경고(에러 아님): `pantilt_system`의 `tests_require`, `livox_ros2_driver`의 CMake `PCL_ROOT` 정책 경고
+
+### 8-2. `wiris_enterprise_cam_driver_ros2_interfaces`가 `ros2 pkg list`에 없음
+
+- **증상:** 빌드는 성공하는데 `ros2 pkg list`에 안 나오고, 메시지 파이썬 모듈이 엉뚱한 곳(`local/lib`)에 설치됨. 빌드 로그에 `CATKIN_*` 경고
+- **원인:** 패키지 설정에 ROS 2 표준 줄이 빠져 있어서 colcon이 **ROS 1(catkin) 패키지로 빌드**함
+- **해결:** `Pan_Tilt_System_with_Sensor_Fusion/wiris-enterprise-cam-driver-ros2/wiris_enterprise_cam_driver_ros2_interfaces/` 두 파일 수정
+
+  `CMakeLists.txt`
+  ```cmake
+  project(wiris_enterprise_cam_driver_ros2_interfaces)
+
+  find_package(ament_cmake REQUIRED)          # 추가
+  find_package(rosidl_default_generators REQUIRED)
+  ...
+  ament_export_dependencies(rosidl_default_runtime)
+
+  ament_package()                             # 추가
+  ```
+
+  `package.xml` (`</package>` 바로 위)
+  ```xml
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+  ```
+
+  그다음 예전 빌드 결과를 지우고 다시 빌드
+  ```bash
+  cd ~/colcon_ws
+  rm -rf build/wiris_enterprise_cam_driver_ros2_interfaces install/wiris_enterprise_cam_driver_ros2_interfaces
+  colcon build --symlink-install
+  source install/setup.bash
+  ros2 pkg list | grep wiris     # interfaces 패키지가 보여야 함
+  ```
+- 이 수정은 연구실 저장소(`wang` 브랜치)에는 **아직 커밋 안 함** (로컬 변경 상태)
+
+**결과:** 6개 패키지 모두 빌드, 소싱 후 전부 인식, 메시지·서비스·파이썬 import 정상.
+
+## 9. (2026-12-04) `sahi_main` 실행 시 `Ultralytics requirement ['tensorrt>7.0.0,!=10.1.0'] not found, attempting AutoUpdate...`
+
+```
+[INFO] [tree]: [Yolo_Detection] 🔹 Detection initialise
+Loading /home/dotorimango/pantilt_models/drone_v1.engine for TensorRT inference...
+requirements: Ultralytics requirement ['tensorrt>7.0.0,!=10.1.0'] not found, attempting AutoUpdate...
+```
+
+- **원인:** `sahi_main`의 실시간 YOLO 단계는 `drone_v1.engine`(TensorRT)을 쓰는데 이 PC에 `tensorrt` 파이썬 패키지가 없음 → ultralytics가 첫 프레임에서 `pip install tensorrt`를 **알아서 실행**
+- 카메라 없이 띄웠을 때는 프레임이 안 들어와서 이 단계까지 안 가므로 보이지 않음. 카메라 프레임이 들어와야 나타남
+- **설치가 끝나도 받은 엔진은 안 맞음:** 선배 PC(RTX 3060 + TensorRT 8.6.1)에서 만든 파일이라 RTX 5060에서는 로드 에러나 종료 가능성이 큼
+- **해결 (예정):** 자동 설치가 끝날 때까지 두고 노드는 Ctrl+C → TensorRT 확인 → 이 PC에서 엔진 다시 만들기 (`--imgsz 1920` 필수) → `sahi_main` 재실행. 자세한 명령은 [auto_tracking.md](auto_tracking.md) "다음 할 일"
+- 그 전까지는 `.pt`로 실행 (`yolo_detect_node --ros-args -p model_path:=drone_v1.pt`)
