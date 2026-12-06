@@ -1,0 +1,462 @@
+From ff0b6403f5ec49ef31cf42ba017b4e15f6e3e641 Mon Sep 17 00:00:00 2001
+From: dotorimango <267888835+dotorimango@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 20:39:30 +0900
+Subject: [PATCH] =?UTF-8?q?=EC=A0=84=EC=8B=9C=EC=9A=A9=20=EC=A1=B0?=
+ =?UTF-8?q?=EC=9D=B4=EC=8A=A4=ED=8B=B1:=20=EC=95=84=EC=9D=B4=EC=BD=98=20?=
+ =?UTF-8?q?=EB=8D=94=EB=B8=94=ED=81=B4=EB=A6=AD=20=E2=86=92=20=EB=8F=84?=
+ =?UTF-8?q?=EC=BB=A4=20=E2=86=92=20=EC=A1=B0=EC=9D=B4=EC=8A=A4=ED=8B=B1=20?=
+ =?UTF-8?q?=EC=A1=B0=EC=9E=91?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- exhibit/: 조이스틱 전용 도커 이미지(GPU 없음), 실행 스크립트, 바탕화면 아이콘 설치
+- joystick.launch.py: joy_node + joystick_pantilt 한 번에 실행, respawn 옵션
+- joystick_pantilt: 시작 시 ESP32 DTR/RTS 리셋(모터 다시 찾기), 영점 오프셋 시작 시 + 2초마다 재전송
+- wiris interfaces: ament_cmake 빌드 설정 누락 수정
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ exhibit/Dockerfile                            |  35 ++++++
+ exhibit/install_icon.sh                       |  28 +++++
+ exhibit/pantilt_offset.json                   |   1 +
+ exhibit/run_joystick.sh                       |  83 +++++++++++++
+ pantilt_system/launch/joystick.launch.py      |  65 ++++++++++
+ .../pantilt_system/joystick_pantilt.py        | 111 ++++++++++++++++++
+ .../CMakeLists.txt                            |   3 +
+ .../package.xml                               |   5 +-
+ 8 files changed, 330 insertions(+), 1 deletion(-)
+ create mode 100644 exhibit/Dockerfile
+ create mode 100755 exhibit/install_icon.sh
+ create mode 100644 exhibit/pantilt_offset.json
+ create mode 100755 exhibit/run_joystick.sh
+ create mode 100644 pantilt_system/launch/joystick.launch.py
+
+diff --git a/exhibit/Dockerfile b/exhibit/Dockerfile
+new file mode 100644
+index 0000000..2e675f3
+--- /dev/null
++++ b/exhibit/Dockerfile
+@@ -0,0 +1,35 @@
++# 전시용 조이스틱 전용 이미지 (GPU / torch / Livox 없음)
++#
++# 빌드 (저장소 루트에서):
++#   docker build -f exhibit/Dockerfile -t pantilt_joystick .
++# 보통은 exhibit/run_joystick.sh 가 이미지가 없을 때 알아서 빌드한다.
++#
++# 루트의 Dockerfile(선배 원본)은 자동추적용(CUDA+torch, --gpus all 필요)이라 따로 둔다.
++
++FROM osrf/ros:humble-desktop
++
++ENV DEBIAN_FRONTEND=noninteractive
++ENV LANG=C.UTF-8
++
++RUN apt-get update && apt-get install -y --no-install-recommends \
++      ros-humble-joy \
++      python3-serial \
++      python3-colcon-common-extensions && \
++    rm -rf /var/lib/apt/lists/*
++
++WORKDIR /root/colcon_ws/src/Pan_Tilt_System_with_Sensor_Fusion
++COPY pantilt_system ./pantilt_system
++COPY wiris-enterprise-cam-driver-ros2/wiris_enterprise_cam_driver_ros2_interfaces \
++     ./wiris_enterprise_cam_driver_ros2_interfaces
++
++WORKDIR /root/colcon_ws
++SHELL ["/bin/bash", "-c"]
++# joystick_pantilt 는 ZoomCmd 서비스 타입 때문에 wiris 인터페이스 패키지가 필요하다
++RUN source /opt/ros/humble/setup.bash && \
++    colcon build --packages-select wiris_enterprise_cam_driver_ros2_interfaces pantilt_system
++
++RUN printf '#!/bin/bash\nsource /opt/ros/humble/setup.bash\nsource /root/colcon_ws/install/setup.bash\nexec "$@"\n' \
++      > /entrypoint.sh && chmod +x /entrypoint.sh
++
++ENTRYPOINT ["/entrypoint.sh"]
++CMD ["ros2", "launch", "pantilt_system", "joystick.launch.py"]
+diff --git a/exhibit/install_icon.sh b/exhibit/install_icon.sh
+new file mode 100755
+index 0000000..832da86
+--- /dev/null
++++ b/exhibit/install_icon.sh
+@@ -0,0 +1,28 @@
++#!/bin/bash
++# 바탕화면에 "팬틸트 조이스틱" 아이콘을 만든다 (전시 PC 에서 한 번만 실행).
++#   bash exhibit/install_icon.sh
++set -euo pipefail
++
++SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
++DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
++mkdir -p "$DESKTOP_DIR" "$HOME/.local/share/applications"
++chmod +x "$SCRIPT_DIR/run_joystick.sh"
++
++ENTRY="[Desktop Entry]
++Type=Application
++Name=팬틸트 조이스틱
++Comment=도커에서 팬틸트 조이스틱 조작 실행
++Exec=gnome-terminal --title=팬틸트-조이스틱 -- bash \"$SCRIPT_DIR/run_joystick.sh\"
++Icon=input-gaming
++Terminal=false
++Categories=Utility;"
++
++for f in "$DESKTOP_DIR/pantilt-joystick.desktop" "$HOME/.local/share/applications/pantilt-joystick.desktop"; do
++  printf '%s\n' "$ENTRY" > "$f"
++  chmod +x "$f"
++done
++# GNOME: 바탕화면 아이콘을 "실행 허용" 상태로
++gio set "$DESKTOP_DIR/pantilt-joystick.desktop" metadata::trusted true 2>/dev/null || true
++
++echo "아이콘 생성: $DESKTOP_DIR/pantilt-joystick.desktop"
++echo "더블클릭이 안 되면: 아이콘 우클릭 -> '실행 허용(Allow Launching)'"
+diff --git a/exhibit/pantilt_offset.json b/exhibit/pantilt_offset.json
+new file mode 100644
+index 0000000..f2f6855
+--- /dev/null
++++ b/exhibit/pantilt_offset.json
+@@ -0,0 +1 @@
++{"timestamp": "2026-12-06T17:09:48", "tilt_offset": 0.008639, "pan_offset": -0.056287}
+\ No newline at end of file
+diff --git a/exhibit/run_joystick.sh b/exhibit/run_joystick.sh
+new file mode 100755
+index 0000000..3b7a30f
+--- /dev/null
++++ b/exhibit/run_joystick.sh
+@@ -0,0 +1,83 @@
++#!/bin/bash
++# 전시용: 도커 안에서 조이스틱 팬틸트 조작을 바로 실행한다.
++# 바탕화면 아이콘(install_icon.sh 로 설치)이 이 스크립트를 실행한다.
++#
++#   bash exhibit/run_joystick.sh            # 그냥 실행
++#   bash exhibit/run_joystick.sh --rebuild  # 소스 바꾼 뒤 이미지 다시 빌드
++#
++# 순서: 팬틸트 전원 -> ESP32 USB, 조이스틱 USB -> 아이콘 더블클릭
++# 끝낼 때: 방아쇠(0번)로 정면 복귀 -> 이 창 닫기(또는 Ctrl+C) -> 전원 off
++set -uo pipefail
++
++SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
++REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
++IMAGE="pantilt_joystick"
++NAME="pantilt_joystick"
++JOY_DEV="${PANTILT_JOY_DEV:-/dev/input/js0}"
++SERIAL_DEV="${PANTILT_SERIAL_DEV:-/dev/ttyUSB0}"
++
++# 영점 오프셋: 이 PC에서 새로 잰 값(~/Documents)이 있으면 그걸, 없으면 저장소에 넣어 둔 값
++OFFSET="$HOME/Documents/pantilt_offset_current.json"
++[ -f "$OFFSET" ] || OFFSET="$SCRIPT_DIR/pantilt_offset.json"
++
++pause_exit() {
++  echo
++  read -rp "엔터를 누르면 창이 닫힙니다..." _
++  exit "${1:-1}"
++}
++
++command -v docker >/dev/null || { echo "[오류] docker 가 설치되어 있지 않습니다."; pause_exit; }
++docker info >/dev/null 2>&1 || {
++  echo "[오류] docker 를 쓸 수 없습니다 (docker 그룹에 사용자 추가 후 재로그인 필요할 수 있음)."
++  pause_exit
++}
++
++# 이미지 준비
++if [ "${1:-}" = "--rebuild" ] || ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
++  echo "=== 도커 이미지 빌드 ($IMAGE) - 처음 한 번은 몇 분 걸립니다 ==="
++  docker build -f "$SCRIPT_DIR/Dockerfile" -t "$IMAGE" "$REPO_DIR" || pause_exit
++fi
++
++# 장치가 꽂힐 때까지 기다림
++wait_dev() {
++  local dev="$1" what="$2"
++  if [ ! -e "$dev" ]; then
++    echo "[대기] $what ($dev) 이(가) 안 보입니다. USB 를 꽂아 주세요..."
++    while [ ! -e "$dev" ]; do sleep 1; done
++    sleep 1
++  fi
++  echo "[확인] $what: $dev"
++}
++wait_dev "$SERIAL_DEV" "팬틸트 ESP32"
++wait_dev "$JOY_DEV" "조이스틱"
++
++# 이전 실행이 남아 있으면 정리 (시리얼 포트는 한 프로세스만 열 수 있음)
++docker rm -f "$NAME" >/dev/null 2>&1 || true
++
++echo "=== 조이스틱 조작 시작 (영점 파일: $OFFSET) ==="
++echo "    방아쇠(0번) = 정면 복귀,  이 창을 닫으면 종료"
++# /dev 를 통째로 넘겨서 실행 중 조이스틱을 뺐다 꽂아도 다시 잡히게 한다 (joy_node respawn)
++# 창을 닫아도(SIGHUP) 컨테이너가 남아 시리얼 포트를 붙잡지 않도록 정리.
++# docker 를 백그라운드로 돌리고 wait 해야 trap 이 바로 실행된다 (포그라운드면 docker 가 끝날 때까지 미뤄짐).
++cleanup() {
++  trap - HUP INT TERM
++  # 창이 이미 닫혔으면 터미널 출력이 실패할 수 있으니 정리부터 하고, 출력 에러는 무시
++  echo "=== 종료 중... ===" 2>/dev/null
++  docker stop -t 5 "$NAME" >/dev/null 2>&1
++  exit 0
++}
++trap cleanup HUP INT TERM
++docker run --rm -t --init --name "$NAME" \
++  --network host \
++  --privileged \
++  -v /dev:/dev \
++  -v "$OFFSET:/root/Documents/pantilt_offset_current.json:ro" \
++  "$IMAGE" \
++  ros2 launch pantilt_system joystick.launch.py \
++    serial_port:="$SERIAL_DEV" \
++    joy_device_id:="${JOY_DEV##*js}" \
++    respawn:=true &
++wait $!
++RC=$?
++echo "=== 종료 (코드 $RC) ==="
++[ "$RC" -eq 0 ] || pause_exit "$RC"
+diff --git a/pantilt_system/launch/joystick.launch.py b/pantilt_system/launch/joystick.launch.py
+new file mode 100644
+index 0000000..5965ce6
+--- /dev/null
++++ b/pantilt_system/launch/joystick.launch.py
+@@ -0,0 +1,65 @@
++"""조이스틱 수동 조작: joy_node + joystick_pantilt 를 한 번에 실행
++
++  ros2 launch pantilt_system joystick.launch.py
++  ros2 launch pantilt_system joystick.launch.py deadband:=0.15 speed:=0.5   # 값 바꿔 실행
++
++joy_node         : 조이스틱(/dev/input/js0) -> /joy
++joystick_pantilt : /joy -> ESP32(/dev/ttyUSB0) pan/tilt + WIRIS 줌
++                   시작 시 ~/Documents/pantilt_offset_current.json 의 영점 오프셋을 ESP32에 다시 보낸다.
++
++- 자동추적/키보드 노드와 같은 시리얼 포트를 쓰므로 한 번에 하나만 켠다.
++- joystick_pantilt 는 기본적으로 respawn 하지 않는다 (포트를 다른 노드가 쓰고 있으면 바로 종료되는 게 맞다).
++  전시처럼 무인으로 켜 둘 때는 respawn:=true (USB 가 흔들려 죽어도 2초 뒤 다시 연결 + 영점 재전송).
++- 프로파일 yaml 은 쓰지 않는다 (조이스틱 파라미터는 프로파일에 없음).
++"""
++from launch import LaunchDescription
++from launch.actions import DeclareLaunchArgument
++from launch.substitutions import LaunchConfiguration
++from launch_ros.actions import Node
++
++
++def generate_launch_description():
++    args = [
++        DeclareLaunchArgument("joy_device_id", default_value="0",
++                              description="조이스틱 번호 (/dev/input/js<번호>)"),
++        DeclareLaunchArgument("serial_port", default_value="/dev/ttyUSB0"),
++        DeclareLaunchArgument("deadband", default_value="0.25",
++                              description="스틱 데드밴드 (노드 기본 0.08은 너무 예민했음)"),
++        DeclareLaunchArgument("speed", default_value="0.3",
++                              description="pan/tilt 최대 속도 [rad/s]"),
++        DeclareLaunchArgument("enable_button", default_value="-1",
++                              description="이 버튼을 누를 때만 동작 (-1 = 항상 동작, 1 = 엄지버튼)"),
++        DeclareLaunchArgument("respawn", default_value="false",
++                              description="joystick_pantilt 가 죽으면 자동 재시작 (전시용 true)"),
++    ]
++
++    joy = Node(
++        package="joy",
++        executable="joy_node",
++        output="screen",
++        parameters=[{
++            "device_id": LaunchConfiguration("joy_device_id"),
++            "deadzone": 0.05,
++            "autorepeat_rate": 20.0,
++        }],
++        respawn=True,
++        respawn_delay=2.0,
++    )
++
++    speed = LaunchConfiguration("speed")
++    pantilt = Node(
++        package="pantilt_system",
++        executable="joystick_pantilt",
++        output="screen",
++        parameters=[{
++            "serial_port": LaunchConfiguration("serial_port"),
++            "axis_deadband": LaunchConfiguration("deadband"),
++            "pan_speed_rad_s": speed,
++            "tilt_speed_rad_s": speed,
++            "enable_button": LaunchConfiguration("enable_button"),
++        }],
++        respawn=LaunchConfiguration("respawn"),
++        respawn_delay=2.0,
++    )
++
++    return LaunchDescription(args + [joy, pantilt])
+diff --git a/pantilt_system/pantilt_system/joystick_pantilt.py b/pantilt_system/pantilt_system/joystick_pantilt.py
+index 14182cd..b522c8d 100755
+--- a/pantilt_system/pantilt_system/joystick_pantilt.py
++++ b/pantilt_system/pantilt_system/joystick_pantilt.py
+@@ -14,6 +14,8 @@ Joystick -> Serial Pan/Tilt + ZoomCmd (ROS2)
+   - edge-trigger + cooldown (hold doesn't spam)
+ """
+ 
++import json
++import os
+ import time
+ import serial
+ 
+@@ -69,6 +71,19 @@ class JoyToSerialPanTilt(Node):
+         self.declare_parameter("center_button", 0)
+         self.declare_parameter("enable_button", -1)
+ 
++        # ESP32는 부팅할 때마다 영점 오프셋(TO/PO)을 0으로 초기화한다 -> 키보드 노드가 저장한
++        # 오프셋 파일을 시작 시 보내고, 이후에도 주기적으로 다시 보낸다
++        # (리셋 버튼 등으로 ESP32가 재부팅돼도 몇 초 안에 영점 복구).
++        # yolo_to_serial_pantilt 와 같은 파일, 경로 바꾸면 같이 바꿀 것. 빈 문자열이면 재적용 안 함.
++        self.declare_parameter(
++            "pantilt_offset_path",
++            os.path.expanduser("~/Documents/pantilt_offset_current.json"),
++        )
++        self.declare_parameter("offset_resend_period_sec", 2.0)  # 0 이하 = 시작 시 한 번만
++        # ESP32는 부팅 때 한 번만 모터를 찾는다 -> 모터 전원보다 ESP32가 먼저 켜졌으면 모터를 못 잡는다.
++        # 시작 시 DTR/RTS 로 ESP32를 리셋해서 (모터 전원이 들어온 지금) 다시 모터를 찾게 한다.
++        self.declare_parameter("reset_esp32_on_start", True)
++
+         # ===============================
+         # Parameters (Zoom)
+         # ===============================
+@@ -178,6 +193,17 @@ class JoyToSerialPanTilt(Node):
+         self.ser = open_pantilt_serial(self.port, self.baud, "joystick_pantilt", timeout=0.01)
+         time.sleep(0.15)
+         self.get_logger().info(f"Serial opened: {self.port} @ {self.baud}")
++        if bool(self.get_parameter("reset_esp32_on_start").value):
++            self._reset_esp32()
++        self._offset = self._load_saved_offset(
++            str(self.get_parameter("pantilt_offset_path").value))
++        if self._offset is not None:
++            if not self._wait_esp32_ready():
++                self.get_logger().warn("[OFFSET] ESP32 PONG 응답 없음 - 그래도 오프셋 전송 시도")
++            self._send_offset(repeat=2)
++            self.ser.reset_input_buffer()
++            self.get_logger().info(
++                f"[OFFSET] 저장된 오프셋 적용: TO={self._offset[0]:+.6f} PO={self._offset[1]:+.6f} rad")
+ 
+         # ===============================
+         # Zoom service client
+@@ -200,6 +226,9 @@ class JoyToSerialPanTilt(Node):
+         )
+         self.create_subscription(Joy, self.joy_topic, self.cb_joy, qos)
+         self.create_timer(self.dt, self.control_loop)
++        resend = float(self.get_parameter("offset_resend_period_sec").value)
++        if self._offset is not None and resend > 0.0:
++            self.create_timer(resend, self._send_offset)
+ 
+         self.get_logger().info(
+             f"joy_topic={self.joy_topic}\n"
+@@ -223,6 +252,88 @@ class JoyToSerialPanTilt(Node):
+             self._initial_zoom_applied = True
+ 
+     # -----------------------------
++    def _wait_esp32_ready(self, timeout_sec: float = 4.0) -> bool:
++        """시리얼을 연 직후 ESP32는 리셋되어 부팅/Dynamixel 초기화 중이다. 그 사이에 보낸
++        명령은 setup()의 상태 초기화로 덮이거나 유실될 수 있으므로, PING -> PONG 이 올 때까지
++        (= loop()가 돌기 시작) 기다린다."""
++        deadline = time.time() + timeout_sec
++        buf = b""
++        next_ping = 0.0
++        while time.time() < deadline:
++            now = time.time()
++            if now >= next_ping:
++                self.ser.write(b"PING\n")
++                self.ser.flush()
++                next_ping = now + 0.3
++            buf += self.ser.read(256)
++            if b"PONG" in buf:
++                return True
++            if len(buf) > 8192:
++                buf = buf[-1024:]
++        return False
++
++    def _reset_esp32(self, timeout_sec: float = 8.0):
++        """DTR/RTS 로 ESP32 EN 핀을 눌렀다 떼서 재부팅 (리셋 버튼과 같음, 펌웨어는 그대로).
++        부팅 로그의 모터 검색 결과를 노드 로그로 보여준다."""
++        self.get_logger().info("[ESP32] 리셋 (모터 다시 찾기)...")
++        self.ser.dtr = False   # IO0 high -> 일반 부팅 (다운로드 모드 X)
++        self.ser.rts = True    # EN low  -> 리셋
++        time.sleep(0.1)
++        self.ser.reset_input_buffer()
++        self.ser.rts = False   # EN high -> 부팅 시작
++        deadline = time.time() + timeout_sec
++        buf = b""
++        while time.time() < deadline:
++            buf += self.ser.read(256)
++            if b"=== Ready ===" in buf:
++                break
++        text = buf.decode(errors="replace")
++        for line in text.splitlines():
++            if "[DXL]" in line:
++                if "WARN" in line:
++                    self.get_logger().error(f"[ESP32] {line.strip()}  <- 모터 전원/케이블 확인")
++                else:
++                    self.get_logger().info(f"[ESP32] {line.strip()}")
++        if "=== Ready ===" not in text:
++            self.get_logger().warn("[ESP32] 부팅 완료 메시지 없음 (리셋 안 됐을 수 있음)")
++
++    def _load_saved_offset(self, path: str):
++        """keyboard_to_serial_pantilt 가 저장한 영점 오프셋 (tilt, pan) [rad]. 없으면 None.
++        (yolo_to_serial_pantilt._load_and_reapply_saved_offset 과 같은 파일/의미)"""
++        if not path:
++            self.get_logger().info("[OFFSET] pantilt_offset_path 비어 있음 -> 재적용 안 함")
++            return None
++        path = os.path.expanduser(path)
++        if not os.path.exists(path):
++            self.get_logger().warn(
++                f"[OFFSET] 저장된 오프셋 없음({path}) -> 0.0 (모터 원점 = 0)")
++            return None
++        try:
++            with open(path, "r", encoding="utf-8") as f:
++                data = json.load(f)
++            tilt_offset = float(data.get("tilt_offset", 0.0))
++            pan_offset = float(data.get("pan_offset", 0.0))
++        except Exception as e:
++            self.get_logger().error(f"[OFFSET] 오프셋 파일 읽기 실패({path}): {e}")
++            return None
++        self.get_logger().info(
++            f"[OFFSET] 파일: {path} (저장시각 {data.get('timestamp', '?')})")
++        return (tilt_offset, pan_offset)
++
++    def _send_offset(self, repeat: int = 1):
++        if self._offset is None:
++            return
++        tilt_offset, pan_offset = self._offset
++        try:
++            for _ in range(repeat):
++                self.ser.write(f"TO {tilt_offset:.6f}\n".encode())
++                self.ser.write(f"PO {pan_offset:.6f}\n".encode())
++                self.ser.flush()
++                if repeat > 1:
++                    time.sleep(0.1)
++        except Exception as e:
++            self.get_logger().error(f"[OFFSET] 전송 실패: {e}")
++
+     def cb_joy(self, msg: Joy):
+         self.last_joy = msg
+         self.last_joy_time = time.time()
+diff --git a/wiris-enterprise-cam-driver-ros2/wiris_enterprise_cam_driver_ros2_interfaces/CMakeLists.txt b/wiris-enterprise-cam-driver-ros2/wiris_enterprise_cam_driver_ros2_interfaces/CMakeLists.txt
+index 8428349..6a2caa1 100755
+--- a/wiris-enterprise-cam-driver-ros2/wiris_enterprise_cam_driver_ros2_interfaces/CMakeLists.txt
++++ b/wiris-enterprise-cam-driver-ros2/wiris_enterprise_cam_driver_ros2_interfaces/CMakeLists.txt
+@@ -1,6 +1,7 @@
+ cmake_minimum_required(VERSION 3.8)
+ project(wiris_enterprise_cam_driver_ros2_interfaces)
+ 
++find_package(ament_cmake REQUIRED)
+ find_package(rosidl_default_generators REQUIRED)
+ 
+ rosidl_generate_interfaces(${PROJECT_NAME}
+@@ -10,3 +11,5 @@ rosidl_generate_interfaces(${PROJECT_NAME}
+ )
+ 
+ ament_export_dependencies(rosidl_default_runtime)
++
++ament_package()
+diff --git a/wiris-enterprise-cam-driver-ros2/wiris_enterprise_cam_driver_ros2_interfaces/package.xml b/wiris-enterprise-cam-driver-ros2/wiris_enterprise_cam_driver_ros2_interfaces/package.xml
+index e7fc693..5825bd2 100755
+--- a/wiris-enterprise-cam-driver-ros2/wiris_enterprise_cam_driver_ros2_interfaces/package.xml
++++ b/wiris-enterprise-cam-driver-ros2/wiris_enterprise_cam_driver_ros2_interfaces/package.xml
+@@ -10,5 +10,8 @@
+   <build_depend>rosidl_default_generators</build_depend>
+   <exec_depend>rosidl_default_runtime</exec_depend>
+   <member_of_group>rosidl_interface_packages</member_of_group>
+-  
++
++  <export>
++    <build_type>ament_cmake</build_type>
++  </export>
+ </package>
+-- 
+2.34.1
+

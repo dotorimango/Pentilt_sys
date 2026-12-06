@@ -39,6 +39,8 @@ python3 ~/pantilt_tools/pantilt_measure.py   # 일반 터미널에서 (Python >>
 
 ## 해둔 것 (연구실 저장소에는 커밋 안 함)
 
+> 이후 실장비 확인 완료·자동 리셋/주기 재전송 추가 → 최신은 [exhibit.md](exhibit.md)와 [exhibit/exhibit_joystick.patch](../exhibit/exhibit_joystick.patch). 아래 drafts는 옛 초안.
+
 | 무엇 | 위치 | 상태 |
 |---|---|---|
 | 보정값 파일 저장 | `~/Documents/pantilt_offset_current.json`, 기록 `~/Documents/pantilt_offset_log.jsonl` | 저장됨 |
@@ -72,7 +74,7 @@ python3 ~/pantilt_tools/pantilt_measure.py   # 일반 터미널에서 (Python >>
 3. 켜는 순서 실수 대비: ESP32가 모터를 못 찾으면 DTR 리셋 자동화
 4. (선택) 일정 시간 조작 없으면 정면 복귀
 
-## 선배께 물어볼 것 (답 대기 중)
+## 선배께 물어볼 것 → 답변 받음, 결과는 [exhibit.md](exhibit.md)
 
 1. 전시회 때 돌릴 PC가 **Windows**인가요? 미리 받아서 시험해 볼 수 있나요?
 2. .bat 하나 더블클릭하면 **도커 켜지고 조이스틱까지 바로** 되게 하면 되나요?

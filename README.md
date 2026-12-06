@@ -17,6 +17,7 @@ how to run pentilt_sys
 | [docs/auto_tracking.md](docs/auto_tracking.md) | YOLO 드론 탐지 + 자동추적: 모델 설치, SAHI, 실행, GPU 설정 |
 | [docs/rosbag.md](docs/rosbag.md) | rosbag 녹화, 확인·재생, 메일로 보내기(CSV 변환) |
 | [docs/zero_offset.md](docs/zero_offset.md) | 팬틸트 영점 측정값(pan -3.225°, tilt +0.495°), .bat/전시회 업무, 선배께 물어볼 것 |
+| [docs/exhibit.md](docs/exhibit.md) | **전시용**: 아이콘 더블클릭 → 도커 → 조이스틱, 실행 시 영점 자동, 다른 PC 설치법 |
 | [docs/code_review.md](docs/code_review.md) | 연구실 저장소 전체 코드 검토 결과 (wang 브랜치) |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 실제로 겪은 문제와 해결 |
 
@@ -25,6 +26,7 @@ how to run pentilt_sys
 | 기능 | 상태 |
 |---|---|
 | 조이스틱 조종 | ✅ |
+| 전시용 아이콘 실행 (도커 + 영점 자동) | ✅ 실장비 확인 (2026-12-06) — [exhibit.md](docs/exhibit.md) |
 | 카메라 영상 + 조이스틱 줌 | ✅ (1280×720, 약 18Hz, 영상 보며 조종 확인) |
 | LiDAR | ✅ 드라이버 실행 + RViz 점군 확인 (2026-11-30) |
 | Docker 컨테이너에서 실행 | ✅ 조이스틱·카메라·LiDAR 모두 컨테이너 안에서 동작 (2026-12-01) — [docker.md](docs/docker.md) |
@@ -84,4 +86,7 @@ sudo가 필요한 명령은 Claude Code의 `!`가 아니라 일반 터미널(`Ct
   - 연구실 저장소 전체 코드 검토 ([code_review.md](docs/code_review.md))
   - 선배 지시 2가지: 팬틸트 완전 영점화, joy_node 따로 안 켜고 .bat처럼 한 번에 실행 (전시회 대비로 추정)
   - 영점 측정: pan -3.225°, tilt +0.495° → `~/Documents/pantilt_offset_current.json` 저장, 조이스틱 노드가 읽도록 수정·launch 초안 작성 (실기 확인 전) ([zero_offset.md](docs/zero_offset.md))
-  - **다음:** 선배 답(전시 PC OS, 영점 시점, 전시 내용) 받고 펌웨어 백업·수정 또는 .bat/도커 구성
+  - 선배 답변: 전시 PC 리눅스, 아이콘 하나로 도커→조이스틱, 영점은 프로그램 실행 시, 전시는 조이스틱만
+  - 전시용 실행 완성: 바탕화면 아이콘 → 도커 → 조이스틱, 시작 시 ESP32 자동 리셋 + 영점 2초마다 재전송. 실장비로 영점 확인 ([exhibit.md](docs/exhibit.md))
+  - 연구실 저장소엔 올리지 않고 이 노트북에만 커밋, 변경분은 [exhibit/exhibit_joystick.patch](exhibit/exhibit_joystick.patch)
+  - **다음:** 전시 PC 정해지면 설치·테스트
