@@ -42,19 +42,27 @@ USB를 안 꽂고 실행하면 "USB를 꽂아 주세요"라고 뜨고 꽂을 때
 
 ## 다른 리눅스 PC에서 쓰기
 
-이 코드는 **연구실 저장소에 올리지 않았다** (이 노트북에만 커밋 `ff0b640`).
+이 코드는 **연구실 GitHub에 올리지 않았다** (이 노트북에만 커밋 `ff0b640`).
 그래서 연구실 저장소를 받은 뒤, 이 저장소의 [exhibit/exhibit_joystick.patch](../exhibit/exhibit_joystick.patch)를 덮어씌워야 한다.
 
-### 한 번만 할 것
+### 준비물
+
+- 리눅스(Ubuntu 데스크톱) PC
+- 인터넷 (첫 실행 때 도커 이미지를 받아서 빌드함)
+- GitHub 로그인 (두 저장소 모두 private)
+
+### 처음 한 번만
 
 ```bash
-# 1. 도커 설치 (devcontainer/install_docker.sh 또는 공식 문서) 후
-sudo usermod -aG docker $USER        # 그 다음 로그아웃/로그인
+# 1. 도커 설치 + 권한
+sudo apt install docker.io
+sudo usermod -aG docker $USER
+#    → 로그아웃 후 다시 로그인
 
-# 2. brltty 제거 (ESP32 USB를 가로챔)
+# 2. brltty 제거 (ESP32 USB 포트를 가로챔)
 sudo apt remove brltty
 
-# 3. 코드 받기 (두 저장소 모두 private → GitHub 로그인 필요)
+# 3. 코드 받기 + 패치 적용
 git clone -b wang https://github.com/JINyL29/Pan_Tilt_System_with_Sensor_Fusion.git ~/Pan_Tilt_System_with_Sensor_Fusion
 git clone https://github.com/dotorimango/Pentilt_sys.git ~/Pentilt_sys
 cd ~/Pan_Tilt_System_with_Sensor_Fusion
@@ -64,18 +72,31 @@ git apply ~/Pentilt_sys/exhibit/exhibit_joystick.patch
 bash exhibit/install_icon.sh
 ```
 
-그다음은 위 "쓰는 법"과 같다. 첫 실행 때 이미지를 빌드하므로 인터넷이 필요하다.
+선배님이 연구실 저장소 push를 허락하면 3번은 첫 줄(`git clone -b wang ...`)만 하면 된다.
 
-### 주의
+### 실행 (매번)
 
-- 전시장에 인터넷이 없으면: 이 노트북에서 이미지를 파일로 저장해 USB로 옮긴다
+1. 팬틸트 전원 켜기
+2. ESP32 USB, 조이스틱 USB 꽂기
+3. 바탕화면 **"팬틸트 조이스틱"** 더블클릭
+   - 첫 실행은 도커 이미지 빌드로 몇 분 걸림
+   - 아이콘이 안 열리면 우클릭 → "실행 허용"
+4. 스틱으로 조작, 방아쇠(0번) = 정면 복귀
+5. 끌 때: 방아쇠로 정면 복귀 → 창 닫기 → 전원 off
+
+### 이럴 땐
+
+- **영점**: 같은 팬틸트 장비면 다시 잴 필요 없음 (저장소의 `exhibit/pantilt_offset.json` 자동 적용). 장비가 바뀌면 다시 측정 ([zero_offset.md](zero_offset.md))
+- **"USB를 꽂아 주세요"에서 멈춤**: ESP32 이름이 `ttyUSB1` 등으로 바뀌었을 수 있음 → `ls /dev/ttyUSB*`로 확인 후
+  ```bash
+  PANTILT_SERIAL_DEV=/dev/ttyUSB1 bash exhibit/run_joystick.sh
+  ```
+- **전시장에 인터넷이 없음**: 이 노트북의 도커 이미지를 파일로 저장해 USB로 옮긴다
   ```bash
   docker save pantilt_joystick | gzip > pantilt_joystick.tar.gz   # 이 노트북
   docker load < pantilt_joystick.tar.gz                           # 전시 PC
   ```
-- USB 시리얼 장치가 여러 개면 ESP32가 `ttyUSB0`가 아닐 수 있다 → `PANTILT_SERIAL_DEV=/dev/ttyUSB1 bash exhibit/run_joystick.sh`
 - 오류 보고 팝업(System program problem detected)이 거슬리면: `sudo systemctl disable --now apport`
-- 연구실 저장소에 올리게 되면 패치 단계 없이 `git clone`만으로 된다
 
 ## 남은 것 (선택)
 

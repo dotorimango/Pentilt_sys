@@ -24,8 +24,13 @@ bash exhibit/install_icon.sh   # 바탕화면 아이콘 생성
 - 첫 실행 때 도커 이미지 빌드로 몇 분 걸리고, 이후엔 바로 켜집니다
 - 아이콘이 안 열리면 우클릭 → "실행 허용"
 
-**4. 다른 PC에서 사용 시**
-리눅스 PC에 도커 설치 → 저장소 clone → `sudo apt remove brltty`(ESP32 포트 충돌 방지) → `bash exhibit/install_icon.sh` 후 아이콘 더블클릭하면 됩니다. 영점값은 저장소에 포함돼 있어 같은 팬틸트면 다시 측정할 필요 없습니다.
+**4. 다른 PC에서 사용 시 (리눅스, 최초 1회)**
+1. 도커 설치 (`sudo apt install docker.io`, docker 그룹 추가 후 재로그인)
+2. `sudo apt remove brltty` (ESP32 USB 포트를 가로채는 프로그램이라 제거)
+3. 저장소 clone (지금은 clone + 패치 적용, 공유 저장소에 올리면 clone만)
+4. `bash exhibit/install_icon.sh` → 이후엔 아이콘 더블클릭만 하면 됩니다
+- 영점값은 저장소에 포함돼 있어 같은 팬틸트면 다시 측정할 필요 없습니다
+- 전시장에 인터넷이 없으면 도커 이미지를 파일로 저장해 USB로 옮길 수 있습니다
 
 **5. 여쭤볼 것**
 - 코드는 아직 **로컬 wang 브랜치에만 커밋**돼 있고 공유 저장소엔 push 안 했습니다. 올려도 될지, 다른 방식으로 전달드릴지 말씀 부탁드립니다. (push하면 다른 PC에서 clone 한 번으로 설치됩니다)
