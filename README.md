@@ -16,6 +16,8 @@ how to run pentilt_sys
 | [docs/docker.md](docs/docker.md) | Docker + VS Code(Dev Containers) 개발환경 — 설정 파일은 [devcontainer/](devcontainer/) |
 | [docs/auto_tracking.md](docs/auto_tracking.md) | YOLO 드론 탐지 + 자동추적: 모델 설치, SAHI, 실행, GPU 설정 |
 | [docs/rosbag.md](docs/rosbag.md) | rosbag 녹화, 확인·재생, 메일로 보내기(CSV 변환) |
+| [docs/zero_offset.md](docs/zero_offset.md) | 팬틸트 영점 측정값(pan -3.225°, tilt +0.495°), .bat/전시회 업무, 선배께 물어볼 것 |
+| [docs/code_review.md](docs/code_review.md) | 연구실 저장소 전체 코드 검토 결과 (wang 브랜치) |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 실제로 겪은 문제와 해결 |
 
 ## 지금 이 노트북에서 되는 것
@@ -78,3 +80,8 @@ sudo가 필요한 명령은 Claude Code의 `!`가 아니라 일반 터미널(`Ct
   - rosbag 2개 녹화(12분, 5분), 최근 것을 메일용 CSV/zip으로 변환 ([rosbag.md](docs/rosbag.md))
   - `sahi_main`이 `.engine` 로드 때 TensorRT 자동 설치 시도 확인 ([troubleshooting.md 9번](docs/troubleshooting.md))
   - **다음:** TensorRT 설치 → `export_engine.py --imgsz 1920`으로 엔진 재빌드 → launch로 자동추적, LiDAR 퓨전 거리 토픽 확인
+- 2026-12-06:
+  - 연구실 저장소 전체 코드 검토 ([code_review.md](docs/code_review.md))
+  - 선배 지시 2가지: 팬틸트 완전 영점화, joy_node 따로 안 켜고 .bat처럼 한 번에 실행 (전시회 대비로 추정)
+  - 영점 측정: pan -3.225°, tilt +0.495° → `~/Documents/pantilt_offset_current.json` 저장, 조이스틱 노드가 읽도록 수정·launch 초안 작성 (실기 확인 전) ([zero_offset.md](docs/zero_offset.md))
+  - **다음:** 선배 답(전시 PC OS, 영점 시점, 전시 내용) 받고 펌웨어 백업·수정 또는 .bat/도커 구성

@@ -1,0 +1,96 @@
+diff --git a/pantilt_system/pantilt_system/joystick_pantilt.py b/pantilt_system/pantilt_system/joystick_pantilt.py
+index 14182cd..c037474 100755
+--- a/pantilt_system/pantilt_system/joystick_pantilt.py
++++ b/pantilt_system/pantilt_system/joystick_pantilt.py
+@@ -14,6 +14,8 @@ Joystick -> Serial Pan/Tilt + ZoomCmd (ROS2)
+   - edge-trigger + cooldown (hold doesn't spam)
+ """
+ 
++import json
++import os
+ import time
+ import serial
+ 
+@@ -69,6 +71,14 @@ class JoyToSerialPanTilt(Node):
+         self.declare_parameter("center_button", 0)
+         self.declare_parameter("enable_button", -1)
+ 
++        # 시리얼을 열면 ESP32가 리셋되어 영점 오프셋(TO/PO)이 0이 된다 -> 키보드 노드가 저장한
++        # 오프셋 파일을 시작 시 다시 보낸다 (yolo_to_serial_pantilt 와 같은 파일, 경로 바꾸면 같이 바꿀 것).
++        # 빈 문자열이면 재적용 안 함.
++        self.declare_parameter(
++            "pantilt_offset_path",
++            os.path.expanduser("~/Documents/pantilt_offset_current.json"),
++        )
++
+         # ===============================
+         # Parameters (Zoom)
+         # ===============================
+@@ -178,6 +188,8 @@ class JoyToSerialPanTilt(Node):
+         self.ser = open_pantilt_serial(self.port, self.baud, "joystick_pantilt", timeout=0.01)
+         time.sleep(0.15)
+         self.get_logger().info(f"Serial opened: {self.port} @ {self.baud}")
++        self._load_and_reapply_saved_offset(
++            str(self.get_parameter("pantilt_offset_path").value))
+ 
+         # ===============================
+         # Zoom service client
+@@ -223,6 +235,58 @@ class JoyToSerialPanTilt(Node):
+             self._initial_zoom_applied = True
+ 
+     # -----------------------------
++    def _wait_esp32_ready(self, timeout_sec: float = 4.0) -> bool:
++        """시리얼을 연 직후 ESP32는 리셋되어 부팅/Dynamixel 초기화 중이다. 그 사이에 보낸
++        명령은 setup()의 상태 초기화로 덮이거나 유실될 수 있으므로, PING -> PONG 이 올 때까지
++        (= loop()가 돌기 시작) 기다린다."""
++        deadline = time.time() + timeout_sec
++        buf = b""
++        next_ping = 0.0
++        while time.time() < deadline:
++            now = time.time()
++            if now >= next_ping:
++                self.ser.write(b"PING\n")
++                self.ser.flush()
++                next_ping = now + 0.3
++            buf += self.ser.read(256)
++            if b"PONG" in buf:
++                return True
++            if len(buf) > 8192:
++                buf = buf[-1024:]
++        return False
++
++    def _load_and_reapply_saved_offset(self, path: str):
++        """keyboard_to_serial_pantilt 가 저장한 영점 오프셋을 ESP32에 다시 보낸다.
++        (yolo_to_serial_pantilt._load_and_reapply_saved_offset 과 같은 파일/의미)"""
++        if not path:
++            self.get_logger().info("[OFFSET] pantilt_offset_path 비어 있음 -> 재적용 안 함")
++            return
++        path = os.path.expanduser(path)
++        if not os.path.exists(path):
++            self.get_logger().warn(
++                f"[OFFSET] 저장된 오프셋 없음({path}) -> 0.0 (모터 원점 = 0)")
++            return
++        try:
++            with open(path, "r", encoding="utf-8") as f:
++                data = json.load(f)
++            tilt_offset = float(data.get("tilt_offset", 0.0))
++            pan_offset = float(data.get("pan_offset", 0.0))
++        except Exception as e:
++            self.get_logger().error(f"[OFFSET] 오프셋 파일 읽기 실패({path}): {e}")
++            return
++
++        if not self._wait_esp32_ready():
++            self.get_logger().warn("[OFFSET] ESP32 PONG 응답 없음 - 그래도 오프셋 전송 시도")
++        for _ in range(2):
++            self.ser.write(f"TO {tilt_offset:.6f}\n".encode())
++            self.ser.write(f"PO {pan_offset:.6f}\n".encode())
++            self.ser.flush()
++            time.sleep(0.1)
++        self.ser.reset_input_buffer()
++        self.get_logger().info(
++            f"[OFFSET] 저장된 오프셋 재적용: TO={tilt_offset:+.6f} PO={pan_offset:+.6f} rad "
++            f"(저장시각 {data.get('timestamp', '?')}, path={path})")
++
+     def cb_joy(self, msg: Joy):
+         self.last_joy = msg
+         self.last_joy_time = time.time()
