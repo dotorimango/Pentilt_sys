@@ -18,6 +18,7 @@ how to run pentilt_sys
 | [docs/rosbag.md](docs/rosbag.md) | rosbag 녹화, 확인·재생, 메일로 보내기(CSV 변환) |
 | [docs/zero_offset.md](docs/zero_offset.md) | 팬틸트 영점 측정값(pan -3.225°, tilt +0.495°), .bat/전시회 업무, 선배께 물어볼 것 |
 | [docs/exhibit.md](docs/exhibit.md) | **전시용**: 아이콘 더블클릭 → 도커 → 조이스틱, 실행 시 영점 자동, 다른 PC 설치법 |
+| [docs/exhibit_report.md](docs/exhibit_report.md) | 전시용 조이스틱 **선배님 보고 글** (영상과 함께 보낼 내용) |
 | [docs/code_review.md](docs/code_review.md) | 연구실 저장소 전체 코드 검토 결과 (wang 브랜치) |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 실제로 겪은 문제와 해결 |
 
